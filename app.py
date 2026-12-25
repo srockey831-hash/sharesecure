@@ -4,7 +4,7 @@ from flask import Flask, render_template, request, jsonify, session
 from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "change-this-before-deploying")
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(32)
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 MAX_PHOTO_BYTES = 8 * 1024 * 1024
