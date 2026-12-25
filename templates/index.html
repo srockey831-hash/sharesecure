@@ -2,188 +2,186 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ShareSecure - Consent Portal</title>
-  <style>
-    *{box-sizing:border-box}
-    body{margin:0;background:#f1f5f9;color:#172033;font-family:Arial,sans-serif;padding:20px}
-    main{max-width:480px;margin:25px auto;background:white;padding:24px;border-radius:18px;box-shadow:0 8px 30px #0001}
-    h1{margin:0;color:#155eef}
-    p{line-height:1.5;color:#536176}
-    .item{border:1px solid #dce3ed;border-radius:12px;padding:14px;margin:14px 0}
-    button{width:100%;padding:13px;border:0;border-radius:9px;background:#155eef;color:white;font-size:16px;margin-top:10px}
-    button:disabled{background:#9aa8bd}
-    video{width:100%;border-radius:12px;background:#111;margin-top:10px}
-    .stop{background:#b42318}
-    #status{font-size:14px;white-space:pre-wrap}
-    label{display:block;margin:8px 0}
-    small{color:#667085}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShareSecure</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:#f1f5f9;color:#172033;font-family:Arial}
+main{max-width:480px;margin:20px auto;background:white;padding:22px;border-radius:16px}
+h1{color:#155eef}
+.item{padding:14px;border:1px solid #ddd;border-radius:12px;margin:14px 0}
+p{line-height:1.5;color:#536176}
+button{width:100%;padding:13px;margin-top:9px;border:0;border-radius:9px;background:#155eef;color:white;font-size:16px}
+.stop{background:#b42318}
+video{width:100%;background:#111;border-radius:10px;margin-top:10px}
+button:disabled{opacity:.45}
+#status{white-space:pre-wrap;font-size:14px}
+</style>
 </head>
 <body>
 <main>
-  <h1>ShareSecure</h1>
-  <p>यह पोर्टल आपकी अनुमति से ही चुनी हुई जानकारी साझा करता है। कोई भी sharing आप कभी भी बंद कर सकते हैं।</p>
+<h1>ShareSecure</h1>
+<p>यह वेबसाइट केवल आपकी स्पष्ट अनुमति से चुनी हुई जानकारी आपके बताए गए Telegram recipient तक साझा करती है। आप sharing कभी भी रोक सकते हैं।</p>
 
-  <div class="item">
-    <h3>1. Camera sharing</h3>
-    <p>कैमरा चालू करने पर आपका preview दिखाई देगा। Capture शुरू करने पर ही फोटो साझा होगी।</p>
-    <video id="preview" autoplay playsinline muted></video>
-    <button id="cameraStart">Camera चालू करें</button>
-    <button id="captureStart" disabled>Start photo sharing</button>
-    <button id="captureStop" class="stop" disabled>Stop photo sharing</button>
-  </div>
+<div class="item">
+<label><input type="checkbox" id="agree">
+मैं समझता/समझती हूँ कि मेरी चुनी हुई जानकारी वेबसाइट के मालिक के Telegram पर भेजी जाएगी।
+</label>
+<button id="consent">अपनी सहमति दें</button>
+</div>
 
-  <div class="item">
-    <h3>2. Location sharing</h3>
-    <p>आपकी location केवल नीचे दिए बटन से शुरू होगी।</p>
-    <button id="locationStart">Share my location</button>
-    <button id="locationStop" class="stop" disabled>Stop location sharing</button>
-  </div>
+<div class="item">
+<h3>Camera sharing</h3>
+<p>Camera preview दिखाई देगा। फोटो केवल Start दबाने के बाद हर 15 सेकंड में भेजी जाएगी।</p>
+<video id="preview" autoplay playsinline muted></video>
+<button id="camera" disabled>Camera चालू करें</button>
+<button id="startPhoto" disabled>Start photo sharing</button>
+<button id="stopPhoto" class="stop" disabled>Stop photo sharing</button>
+</div>
 
-  <div class="item">
-    <h3>3. Basic device information</h3>
-    <p>आपकी सहमति पर browser की सामान्य जानकारी साझा होगी।</p>
-    <label><input type="checkbox" id="deviceConsent"> मैं basic browser information साझा करने की अनुमति देता/देती हूँ।</label>
-    <button id="deviceSend">Share device information</button>
-  </div>
+<div class="item">
+<h3>Location sharing</h3>
+<p>Location केवल Share बटन दबाने और browser permission देने पर साझा होगी।</p>
+<button id="startLocation" disabled>Share my location</button>
+<button id="stopLocation" class="stop" disabled>Stop location sharing</button>
+</div>
 
-  <p id="status">Status: अभी कोई sharing चालू नहीं है।</p>
-  <small>आपकी अनुमति के बिना camera या location sharing शुरू नहीं होगी।</small>
+<div class="item">
+<h3>Basic device information</h3>
+<label><input type="checkbox" id="deviceAgree">
+मैं browser की सामान्य जानकारी साझा करने की अनुमति देता/देती हूँ।
+</label>
+<button id="device" disabled>Share device information</button>
+</div>
+
+<p id="status">Status: Sharing बंद है।</p>
 </main>
 
 <script>
-const statusBox = document.getElementById("status");
-const preview = document.getElementById("preview");
-let cameraStream = null;
-let photoTimer = null;
-let locationWatch = null;
+const $=id=>document.getElementById(id);
+let approved=false,stream=null,timer=null,watch=null;
 
-function status(message) {
-  statusBox.textContent = "Status: " + message;
+function say(s){$("status").textContent="Status: "+s;}
+
+async function post(path,data){
+ const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+ if(!r.ok)throw Error("Request failed");
+ return r.json();
 }
 
-async function postData(path, data) {
-  const response = await fetch(path, {
-    method: "POST",
-    headers: {"Content-Type":"application/json"},
-    body: JSON.stringify(data)
+$("consent").onclick=async()=>{
+ if(!$("agree").checked){say("पहले सहमति checkbox चुनें।");return;}
+ try{
+  await post("/api/consent",{agree:true});
+  approved=true;
+  ["camera","startLocation","device"].forEach(id=>$(id).disabled=false);
+  say("सहमति दर्ज हो गई। अब आप चुनी हुई sharing शुरू कर सकते हैं।");
+ }catch(e){say("सहमति दर्ज नहीं हुई। Server जाँचें।");}
+};
+
+$("camera").onclick=async()=>{
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+  $("preview").srcObject=stream;
+  $("startPhoto").disabled=false;
+  say("Camera preview चालू है। फोटो भेजने के लिए Start दबाएँ।");
+ }catch(e){say("Camera permission नहीं मिली।");}
+};
+
+async function sendPhoto(){
+ if(!stream||!approved)return;
+ const v=$("preview");
+ if(!v.videoWidth)return;
+ const c=document.createElement("canvas");
+ c.width=v.videoWidth;c.height=v.videoHeight;
+ c.getContext("2d").drawImage(v,0,0);
+ const blob=await new Promise(resolve=>c.toBlob(resolve,"image/jpeg",0.75));
+ if(!blob)return;
+ const fd=new FormData();
+ fd.append("photo",blob,"capture.jpg");
+ try{
+  const r=await fetch("/api/photo",{method:"POST",body:fd});
+  if(!r.ok)throw Error();
+  say("फोटो साझा हुई। Photo sharing चालू है।");
+ }catch(e){say("फोटो भेजने में समस्या हुई।");}
+}
+
+$("startPhoto").onclick=async()=>{
+ if(!approved||!stream)return;
+ $("startPhoto").disabled=true;
+ $("stopPhoto").disabled=false;
+ await sendPhoto();
+ timer=setInterval(sendPhoto,15000);
+};
+
+$("stopPhoto").onclick=()=>{
+ clearInterval(timer);timer=null;
+ $("startPhoto").disabled=false;
+ $("stopPhoto").disabled=true;
+ say("Photo sharing बंद है।");
+};
+
+$("startLocation").onclick=()=>{
+ if(!approved||!navigator.geolocation)return;
+ watch=navigator.geolocation.watchPosition(async p=>{
+  try{
+   await post("/api/location",{
+    latitude:p.coords.latitude,
+    longitude:p.coords.longitude,
+    accuracy:p.coords.accuracy
+   });
+   say("Location sharing चालू है।");
+  }catch(e){say("Location भेजने में समस्या हुई।");}
+ },()=>say("Location permission नहीं मिली।"),{enableHighAccuracy:true,maximumAge:5000});
+ $("stopLocation").disabled=false;
+ $("startLocation").disabled=true;
+};
+
+$("stopLocation").onclick=()=>{
+ if(watch!==null)navigator.geolocation.clearWatch(watch);
+ watch=null;
+ $("stopLocation").disabled=true;
+ $("startLocation").disabled=false;
+ say("Location sharing बंद है।");
+};
+
+$("device").onclick=async()=>{
+ if(!approved||!$("deviceAgree").checked){
+  say("Device information के लिए अलग अनुमति दें।");return;
+ }
+ try{
+  await post("/api/device",{
+   label:"Visitor-approved browser",
+   userAgent:navigator.userAgent
   });
-  if (!response.ok) throw new Error("Server error: " + response.status);
-  return response.json().catch(() => ({}));
+  say("Basic browser information साझा हुई।");
+ }catch(e){say("Device information भेजने में समस्या हुई।");}
+};
+
+$("deviceAgree").onchange=()=>{
+ $("device").disabled=!approved||!$("deviceAgree").checked;
+};
+
+function stopEverything(){
+ clearInterval(timer);
+ if(watch!==null)navigator.geolocation.clearWatch(watch);
+ if(stream)stream.getTracks().forEach(t=>t.stop());
 }
-
-document.getElementById("cameraStart").onclick = async () => {
-  try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
-    preview.srcObject = cameraStream;
-    document.getElementById("captureStart").disabled = false;
-    status("Camera चालू है। Preview दिखाई दे रहा है।");
-  } catch (e) {
-    status("Camera permission नहीं मिली या camera उपलब्ध नहीं है।");
-  }
-};
-
-async function sendPhoto() {
-  if (!cameraStream) return;
-  const track = cameraStream.getVideoTracks()[0];
-  if (!track || track.readyState !== "live") return;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = preview.videoWidth;
-  canvas.height = preview.videoHeight;
-  if (!canvas.width || !canvas.height) return;
-  canvas.getContext("2d").drawImage(preview,0,0);
-  const photo = canvas.toDataURL("image/jpeg",0.75);
-
-  try {
-    await postData("/api/photo", {photo:photo});
-    status("फोटो साझा की गई। Sharing चालू है।");
-  } catch (e) {
-    status("फोटो भेजने में समस्या हुई।");
-  }
-}
-
-document.getElementById("captureStart").onclick = async () => {
-  if (!cameraStream) return;
-  try {
-    await postData("/api/consent", {camera:true});
-    document.getElementById("captureStart").disabled = true;
-    document.getElementById("captureStop").disabled = false;
-    await sendPhoto();
-    photoTimer = setInterval(sendPhoto,15000);
-    status("Photo sharing चालू है। हर 15 सेकंड में फोटो साझा होगी।");
-  } catch(e) {
-    status("Sharing शुरू नहीं हो सकी।");
-  }
-};
-
-document.getElementById("captureStop").onclick = async () => {
-  clearInterval(photoTimer);
-  photoTimer = null;
-  document.getElementById("captureStart").disabled = false;
-  document.getElementById("captureStop").disabled = true;
-  status("Photo sharing बंद है।");
-};
-
-document.getElementById("locationStart").onclick = async () => {
-  if (!navigator.geolocation) {
-    status("इस browser में location उपलब्ध नहीं है।");
-    return;
-  }
-  try {
-    await postData("/api/consent", {location:true});
-    locationWatch = navigator.geolocation.watchPosition(async position => {
-      try {
-        await postData("/api/location", {
-          latitude:position.coords.latitude,
-          longitude:position.coords.longitude,
-          accuracy:position.coords.accuracy
-        });
-        status("Location sharing चालू है।");
-      } catch(e) {
-        status("Location भेजने में समस्या हुई।");
-      }
-    }, () => status("Location permission नहीं मिली।"), {
-      enableHighAccuracy:true, maximumAge:5000
-    });
-    document.getElementById("locationStop").disabled = false;
-    status("Location sharing चालू है।");
-  } catch(e) {
-    status("Location sharing शुरू नहीं हो सकी।");
-  }
-};
-
-document.getElementById("locationStop").onclick = () => {
-  if (locationWatch !== null) navigator.geolocation.clearWatch(locationWatch);
-  locationWatch = null;
-  document.getElementById("locationStop").disabled = true;
-  status("Location sharing बंद है।");
-};
-
-document.getElementById("deviceSend").onclick = async () => {
-  if (!document.getElementById("deviceConsent").checked) {
-    status("पहले device information की अनुमति दें।");
-    return;
-  }
-  try {
-    await postData("/api/consent", {device:true});
-    await postData("/api/device", {
-      label:"Visitor-approved browser information",
-      userAgent:navigator.userAgent
-    });
-    status("Basic browser information साझा की गई।");
-  } catch(e) {
-    status("Device information भेजने में समस्या हुई।");
-  }
-};
-
-window.addEventListener("beforeunload", () => {
-  clearInterval(photoTimer);
-  if (locationWatch !== null) navigator.geolocation.clearWatch(locationWatch);
-  if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden){
+  stopEverything();
+  timer=null;watch=null;stream=null;
+  $("preview").srcObject=null;
+  $("startPhoto").disabled=true;
+  $("stopPhoto").disabled=true;
+  $("stopLocation").disabled=true;
+  $("camera").disabled=!approved;
+  $("startLocation").disabled=!approved;
+  say("Page छिपने पर sharing रोक दी गई।");
+ }
 });
+window.addEventListener("pagehide",stopEverything);
 </script>
 </body>
 </html>
